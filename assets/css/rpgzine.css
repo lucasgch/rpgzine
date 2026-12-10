@@ -701,6 +701,59 @@ a:focus-visible {
   color: var(--accent-amber);
 }
 
+.post-card-cover-link {
+  display: block;
+  margin-bottom: 18px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.post-card-cover-link picture {
+  display: block;
+}
+
+.post-card-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.3s ease;
+}
+
+.post-card-cover-link:hover .post-card-cover {
+  transform: scale(1.015);
+}
+
+.post-excerpt {
+  color: var(--text-main);
+  font-size: var(--fs-body);
+  line-height: 1.75;
+  margin: 0;
+}
+
+.rpg-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 32px 0 24px;
+}
+
+.rpg-pagination-info {
+  font-family: var(--font-sans);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.rpg-pagination-spacer {
+  min-width: 1px;
+}
+
 .post-meta {
   font-family: var(--font-sans);
   font-size: var(--fs-meta);
