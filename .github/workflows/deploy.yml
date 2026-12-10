@@ -157,11 +157,12 @@ jobs:
             cp -r .webp-cache/. output/
           fi
 
-      - name: Rewrite img to picture with responsive WebP srcset
+      - name: Optimize img tags (width/height, lazy-loading, responsive WebP srcset)
         run: |
           set -euo pipefail
           python3 - <<'PYEOF'
           import re
+          import struct
           from pathlib import Path
           from urllib.parse import unquote, urlparse
 
@@ -184,13 +185,69 @@ jobs:
 
           site_base_path = urlparse(site_host).path.rstrip("/") if site_host else ""
 
-          # Match existing <picture> blocks (skipped) or standalone <img> tags
-          # referencing .jpg/.jpeg/.png files.
+          # Match existing <picture> blocks (inspect inner <img> for attrs only,
+          # never double-wrap) OR standalone <img> tags referencing local images.
           IMG_PATTERN = re.compile(
               r"(<picture\b[^>]*>.*?</picture>)"
-              r'|(<img\b[^>]*?\bsrc=(["\'])([^"\']+\.(?:jpe?g|png))\3[^>]*>)',
+              r'|(<img\b[^>]*?\bsrc=(["\'])([^"\']+\.(?:jpe?g|png|webp))\3[^>]*>)',
               re.IGNORECASE | re.DOTALL,
           )
+          SINGLE_IMG_RE = re.compile(
+              r'<img\b[^>]*?\bsrc=(["\'])([^"\']+\.(?:jpe?g|png|webp))\1[^>]*>',
+              re.IGNORECASE | re.DOTALL,
+          )
+
+          def get_image_dimensions(path: Path):
+              """Read intrinsic (width, height) from PNG, WebP, or JPEG headers using stdlib only."""
+              if not path.is_file():
+                  return None
+              try:
+                  data = path.read_bytes()
+              except OSError:
+                  return None
+
+              # PNG
+              if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+                  return struct.unpack(">II", data[16:24])
+
+              # WebP (RIFF....WEBP)
+              if data[:4] == b"RIFF" and data[8:12] == b"WEBP" and len(data) >= 30:
+                  chunk = data[12:16]
+                  if chunk == b"VP8X":
+                      w = 1 + int.from_bytes(data[24:27], "little")
+                      h = 1 + int.from_bytes(data[27:30], "little")
+                      return w, h
+                  if chunk == b"VP8 " and len(data) >= 30:
+                      w, h = struct.unpack("<HH", data[26:30])
+                      return w & 0x3FFF, h & 0x3FFF
+                  if chunk == b"VP8L" and len(data) >= 25:
+                      bits = struct.unpack("<I", data[21:25])[0]
+                      w = (bits & 0x3FFF) + 1
+                      h = ((bits >> 14) & 0x3FFF) + 1
+                      return w, h
+
+              # JPEG
+              if data[:2] == b"\xff\xd8":
+                  i = 2
+                  n = len(data)
+                  while i + 4 <= n:
+                      while i < n and data[i] == 0xFF:
+                          i += 1
+                      if i >= n:
+                          break
+                      marker = data[i]
+                      i += 1
+                      if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7 or marker == 0x01:
+                          continue
+                      if i + 2 > n:
+                          break
+                      seg_len = struct.unpack(">H", data[i:i+2])[0]
+                      if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                          h, w = struct.unpack(">HH", data[i+3:i+7])
+                          return w, h
+                      i += seg_len
+
+              return None
 
           def resolve_local_image(src: str, html_path: Path):
               """Resolve an <img src> URL to a local path inside OUTPUT_DIR, or None if external."""
@@ -229,40 +286,90 @@ jobs:
                       widths.append(int(m.group(1)))
               return sorted(widths)
 
+          def inject_img_attrs(img_tag: str, img_path: Path, is_first_img: bool) -> str:
+              """Add missing width/height, decoding=async, and loading=lazy (for 2nd+ images)."""
+              additions = []
+              dims = get_image_dimensions(img_path)
+              if dims is not None:
+                  w, h = dims
+                  if not re.search(r"\bwidth\s*=", img_tag, re.IGNORECASE):
+                      additions.append(f'width="{w}"')
+                  if not re.search(r"\bheight\s*=", img_tag, re.IGNORECASE):
+                      additions.append(f'height="{h}"')
+
+              if not re.search(r"\bdecoding\s*=", img_tag, re.IGNORECASE):
+                  additions.append('decoding="async"')
+
+              if not re.search(r"\bloading\s*=", img_tag, re.IGNORECASE):
+                  additions.append('loading="eager"' if is_first_img else 'loading="lazy"')
+
+              if not additions:
+                  return img_tag
+
+              attr_str = " " + " ".join(additions)
+              if img_tag.endswith("/>"):
+                  return img_tag[:-2].rstrip() + attr_str + " />"
+              return img_tag[:-1] + attr_str + ">"
+
           rewritten_files = 0
-          rewritten_imgs = 0
+          optimized_imgs = 0
+          wrapped_pictures = 0
 
           for html_path in sorted(OUTPUT_DIR.rglob("*.html")):
               html = html_path.read_text(encoding="utf-8")
+              img_index = 0
 
               def replace_img(match):
-                  global rewritten_imgs
+                  global optimized_imgs, wrapped_pictures, img_index
+
                   if match.group(1) is not None:
-                      return match.group(1)
+                      # Existing <picture>: still ensure inner <img> has width/height/loading/decoding
+                      pic_block = match.group(1)
+                      def update_inner(m):
+                          global optimized_imgs, img_index
+                          inner_tag = m.group(0)
+                          inner_src = m.group(2)
+                          is_first = (img_index == 0)
+                          img_index += 1
+                          img_path = resolve_local_image(inner_src, html_path)
+                          if img_path is None:
+                              return inner_tag
+                          updated = inject_img_attrs(inner_tag, img_path, is_first)
+                          if updated != inner_tag:
+                              optimized_imgs += 1
+                          return updated
+                      return SINGLE_IMG_RE.sub(update_inner, pic_block)
 
                   full_tag = match.group(2)
                   src = match.group(4)
-
-                  if "imagem-padrao" in src:
-                      return full_tag
+                  is_first = (img_index == 0)
+                  img_index += 1
 
                   img_path = resolve_local_image(src, html_path)
                   if img_path is None:
                       return full_tag
 
+                  updated_tag = inject_img_attrs(full_tag, img_path, is_first)
+                  if updated_tag != full_tag:
+                      optimized_imgs += 1
+
+                  # Only wrap local .jpg/.jpeg/.png (excluding imagem-padrao) when WebP variants exist
+                  if "imagem-padrao" in src or not re.search(r"\.(jpe?g|png)(?:[?#]|$)", src, re.IGNORECASE):
+                      return updated_tag
+
                   widths = find_webp_widths(img_path)
                   if not widths:
-                      return full_tag
+                      return updated_tag
 
                   src_clean = src.split("?", 1)[0].split("#", 1)[0]
                   src_base = re.sub(r"\.(jpe?g|png)$", "", src_clean, flags=re.IGNORECASE)
                   srcset = ", ".join(f"{src_base}-{w}w.webp {w}w" for w in widths)
-                  rewritten_imgs += 1
+                  wrapped_pictures += 1
 
                   return (
                       f"<picture>"
                       f'<source srcset="{srcset}" sizes="{SIZES}" type="image/webp">'
-                      f"{full_tag}"
+                      f"{updated_tag}"
                       f"</picture>"
                   )
 
@@ -270,9 +377,9 @@ jobs:
               if new_html != html:
                   html_path.write_text(new_html, encoding="utf-8")
                   rewritten_files += 1
-                  print(f"Rewrote: {html_path.relative_to(OUTPUT_DIR)}")
+                  print(f"Optimized: {html_path.relative_to(OUTPUT_DIR)}")
 
-          print(f"Done: rewrote {rewritten_imgs} <img> tag(s) across {rewritten_files} HTML file(s).")
+          print(f"Done: updated attrs on {optimized_imgs} <img> tag(s) and wrapped {wrapped_pictures} <picture> tag(s) across {rewritten_files} HTML file(s).")
           PYEOF
 
       - name: Setup Pages

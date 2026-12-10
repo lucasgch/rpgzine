@@ -5,7 +5,7 @@
 	<body>
 	<div id="wrap">
 		<div th:replace="menu.thyme::menu"/>
-		<main>
+		<main th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')">
 		<div class="container">
 			
 			<!-- Hero Banner -->
@@ -26,9 +26,9 @@
 						<h3>Últimas Postagens</h3>
 					</div>
 
-					<div th:each="post : ${published_posts}" class="post-card">
+					<article th:each="post, iterStat : ${published_posts}" class="post-card">
 						<h2 class="post-title">
-							<a th:href='${post.uri}' th:text='${post.title}'>Título do Post</a>
+							<a th:href="${rootpath + post.uri}" th:text="${post.title}">Título do Post</a>
 						</h2>
 						<div class="post-meta">
 							<span>📅 <em th:text='${#dates.format(post.date,"dd/MM/yyyy")}'>01/09/2026</em></span>
@@ -41,17 +41,50 @@
 							</span>
 							
 						</div>
-						<div class="post-body-preview post-rendered-content" th:utext='${post.body}'>
+
+						<a th:if="${post.get('image') != null}"
+						   th:with="rawImg=${post.get('image')}, imgRel=${#strings.startsWith(rawImg, '/rpgzine/') ? #strings.substring(rawImg, 9) : rawImg}"
+						   th:href="${rootpath + post.uri}"
+						   class="post-card-cover-link">
+							<img th:src="${rootpath + imgRel}"
+							     th:alt="${post.title}"
+							     class="post-card-cover"
+							     th:attr="loading=${iterStat.index == 0 ? 'eager' : 'lazy'}, fetchpriority=${iterStat.index == 0 ? 'high' : null}"
+							     decoding="async" />
+						</a>
+
+						<p th:if="${post.get('description') != null}" class="post-excerpt" th:text="${post.get('description')}">
+							Resumo do post...
+						</p>
+						<div th:unless="${post.get('description') != null}" class="post-body-preview post-rendered-content" th:utext="${post.body}">
 							Conteúdo do post...
 						</div>
+
 						<div style="margin-top: 20px;">
-							<a th:href='${post.uri}' class="btn-rpg">Ler Artigo Completo</a>
+							<a th:href="${rootpath + post.uri}" class="btn-rpg">Ler Artigo Completo</a>
 						</div>
-					</div>
+					</article>
+
+					<!-- Paginação -->
+					<nav th:if="${numberOfPages != null and numberOfPages > 1}" class="rpg-pagination" aria-label="Paginação de postagens">
+						<a th:if="${previousFileName != null}" th:href="${rootpath + previousFileName}" class="btn-rpg" rel="prev">
+							← Mais Recentes
+						</a>
+						<span th:unless="${previousFileName != null}" class="rpg-pagination-spacer" aria-hidden="true"></span>
+
+						<span class="rpg-pagination-info" th:text="'Página ' + ${currentPageNumber} + ' de ' + ${numberOfPages}">
+							Página 1 de 2
+						</span>
+
+						<a th:if="${nextFileName != null}" th:href="${rootpath + nextFileName}" class="btn-rpg" rel="next">
+							Mais Antigas →
+						</a>
+						<span th:unless="${nextFileName != null}" class="rpg-pagination-spacer" aria-hidden="true"></span>
+					</nav>
 
 					<hr style="border-color: var(--border-gold);" />
 					<p style="text-align: center; color: var(--text-muted);">
-						Todas as postagens estão disponíveis no <a th:href='${content.rootpath+config.archive_file}'>Arquivo do Zine</a>.
+						Todas as postagens estão disponíveis no <a th:href="${rootpath + config.archive_file}">Arquivo do Zine</a>.
 					</p>
 				</div>
 
@@ -67,7 +100,7 @@
 						<p style="font-size: var(--fs-body); color: var(--text-muted); margin-bottom: 12px;">
 							Escrito e editado por <span style="color: var(--accent-gold);"><strong>Lucas Godoy</strong> - <i>Aú Desviante</i></span> - jornalista, estudante de análise de sistemas e editor independente de fanzines.
 						</p>
-						<a th:href='${content.rootpath+"about.html"}' class="btn-rpg" style="width: 100%; justify-content: center; text-decoration: none;">
+						<a th:href="${rootpath + 'about.html'}" class="btn-rpg" style="width: 100%; justify-content: center; text-decoration: none;">
 							Saiba mais
 						</a>
 					</div>
@@ -87,7 +120,7 @@
 						<p style="font-size: var(--fs-body); color: var(--text-muted);">
 							Dúvidas, relatos de mesa, sugestões de pauta, propostas de parceria ou só um alô? Manda uma mensagem.
 						</p>
-						<a th:href='${content.rootpath+"contato.html"}' class="btn-rpg" style="width: 100%; justify-content: center; box-sizing: border-box;">
+						<a th:href="${rootpath + 'contato.html'}" class="btn-rpg" style="width: 100%; justify-content: center; box-sizing: border-box;">
 							Conjure uma mensagem →
 						</a>
 					</div>
