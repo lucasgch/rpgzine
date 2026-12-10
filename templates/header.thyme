@@ -1,42 +1,50 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
-	<head th:fragment="head">
+	<head th:fragment="head"
+	      th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : ''),
+	               isPost=(${content != null and content.type == 'post'}),
+	               pageType=(${isPost} ? 'article' : 'website'),
+	               pageTitle=(${content != null and content.title != null} ? ${content.title + ' - RPGZine'} : (${tag != null} ? ${'Tag: ' + tag + ' - RPGZine'} : (${content != null and content.type == 'archive'} ? 'Arquivo - RPGZine' : 'RPGZine - Fanzine Digital'))),
+	               ogTitle=(${content != null and content.title != null} ? ${content.title} : (${tag != null} ? ${'Tag: ' + tag + ' - RPGZine'} : (${content != null and content.type == 'archive'} ? 'Arquivo - RPGZine' : 'RPGZine'))),
+	               pageDesc=(${content != null and content.get('description') != null} ? ${content.get('description')} : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'),
+	               pageImage=(${content != null and content.get('image') != null} ? ${'https://www.lucasgodoy.dev' + content.get('image')} : ${config.site_host + '/img/imagem-padrao.png'}),
+	               pageUrl=(${content != null and content.uri != null} ? ${config.site_host + '/' + content.uri} : (${tag != null} ? ${config.site_host + '/tags/' + #strings.toLowerCase(#strings.replace(#strings.trim(tag), ' ', '-')) + '.html'} : (${content != null and content.type == 'archive'} ? ${config.site_host + '/' + config.archive_file} : (${currentPageNumber != null and currentPageNumber > 1} ? ${config.site_host + '/' + currentPageNumber + '/'} : ${config.site_host + '/'}))))">
 	    <meta charset="utf-8"/>
-	    <title th:text="${content != null and content.title != null ? content.title + ' - RPGZine' : 'RPGZine - Fanzine Digital'}"></title>
+	    <title th:text="${pageTitle}">RPGZine - Fanzine Digital</title>
 	    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-	    <meta name="description" th:content="${content != null and content.get('description') != null ? content.get('description') : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'}"/>
+	    <meta name="description" th:content="${pageDesc}"/>
 	    <meta name="author" content="RPGZine"/>
 	    <meta name="keywords" content="rpg, osr, tabletop rpg, dnd, cairn, houserules, rpg de mesa"/>
 	    <meta name="generator" content="JBake"/>
 
 		<!-- Link Canônico -->
-	    <link rel="canonical" th:if="${content != null and content.uri != null}" th:href="${config.site_host + '/' + content.uri}" />
+	    <link rel="canonical" th:href="${pageUrl}" />
 
 		<!-- Open Graph (Redes Sociais) -->
-		<meta property="og:title" th:content="${content != null and content.title != null ? content.title : 'RPGZine'}" />
-		<meta property="og:type" content="article" />
-		<meta property="og:url" th:if="${content != null and content.uri != null}" th:content="${config.site_host + '/' + content.uri}" />
-		<meta property="og:description" th:content="${content != null and content.get('description') != null ? content.get('description') : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'}" />
-		<meta property="og:image" th:content="${content != null and content.get('image') != null ? 'https://www.lucasgodoy.dev' + content.get('image') : 'https://www.lucasgodoy.dev/rpgzine/img/imagem-padrao.png'}" />
+		<meta property="og:title" th:content="${ogTitle}" />
+		<meta property="og:type" th:content="${pageType}" />
+		<meta property="og:url" th:content="${pageUrl}" />
+		<meta property="og:description" th:content="${pageDesc}" />
+		<meta property="og:image" th:content="${pageImage}" />
 
 		<!-- Twitter Cards (X e Bluesky) -->
 		<meta name="twitter:card" content="summary_large_image" />
-		<meta name="twitter:title" th:content="${content != null and content.title != null ? content.title : 'RPGZine'}" />
-		<meta name="twitter:description" th:content="${content != null and content.get('description') != null ? content.get('description') : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'}" />
-		<meta name="twitter:image" th:content="${content != null and content.get('image') != null ? 'https://www.lucasgodoy.dev' + content.get('image') : 'https://www.lucasgodoy.dev/rpgzine/img/imagem-padrao.png'}" />
+		<meta name="twitter:title" th:content="${ogTitle}" />
+		<meta name="twitter:description" th:content="${pageDesc}" />
+		<meta name="twitter:image" th:content="${pageImage}" />
 	
 	    <!-- Preload das fontes críticas auto-hospedadas (evita FOUT e CLS) -->
-	    <link th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" rel="preload" th:href="${rootpath}+'fonts/plus-jakarta-sans-latin-400-normal.woff2'" as="font" type="font/woff2" crossorigin="anonymous"/>
-	    <link th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" rel="preload" th:href="${rootpath}+'fonts/yrsa-latin-700-normal.woff2'" as="font" type="font/woff2" crossorigin="anonymous"/>
+	    <link rel="preload" th:href="${rootpath}+'fonts/plus-jakarta-sans-latin-400-normal.woff2'" as="font" type="font/woff2" crossorigin="anonymous"/>
+	    <link rel="preload" th:href="${rootpath}+'fonts/yrsa-latin-700-normal.woff2'" as="font" type="font/woff2" crossorigin="anonymous"/>
 
 	    <!-- Stylesheet Principal Consolidado e Minificado com Preload -->
-	    <link th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" rel="preload" th:href="${rootpath}+${config.site_css}" as="style"/>
-	    <link th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" th:href="${rootpath}+${config.site_css}" rel="stylesheet"/>
+	    <link rel="preload" th:href="${rootpath}+${config.site_css}" as="style"/>
+	    <link th:href="${rootpath}+${config.site_css}" rel="stylesheet"/>
 
 		<!-- Tag de verificação do google search -->
 		<meta name="google-site-verification" content="XuD14deA5t_DsQEoIxOjyaINCTxGkEgMtoigA3rNw-s" />
 	
 	    <!-- Fav and touch icons -->
-	    <link th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" rel="shortcut icon" th:href="${rootpath}+'favicon.ico'"/>
+	    <link rel="shortcut icon" th:href="${rootpath}+'favicon.ico'"/>
 	</head>
 </html>
