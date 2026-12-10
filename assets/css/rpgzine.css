@@ -782,11 +782,17 @@ a:focus-visible {
   box-shadow: var(--shadow-card);
 }
 
-.post-rendered-content p:has(> img:only-child) {
+.post-rendered-content p:has(> img:only-child),
+.post-rendered-content p:has(> picture:only-child) {
   margin: 32px 0 8px;
 }
 
-.post-rendered-content p>img:only-child {
+.post-rendered-content p>picture:only-child {
+  display: block;
+}
+
+.post-rendered-content p>img:only-child,
+.post-rendered-content p>picture:only-child>img {
   display: block;
   max-width: 100%;
   height: auto;
@@ -795,7 +801,8 @@ a:focus-visible {
   box-shadow: var(--shadow-card);
 }
 
-.post-rendered-content p:has(> img:only-child)+p:has(> em:only-child) {
+.post-rendered-content p:has(> img:only-child)+p:has(> em:only-child),
+.post-rendered-content p:has(> picture:only-child)+p:has(> em:only-child) {
   max-width: 720px;
   margin: 12px auto 0;
   text-align: center;
@@ -805,7 +812,8 @@ a:focus-visible {
   line-height: 1.5;
 }
 
-.post-rendered-content p:has(> img:only-child)+p:has(> em:only-child) em {
+.post-rendered-content p:has(> img:only-child)+p:has(> em:only-child) em,
+.post-rendered-content p:has(> picture:only-child)+p:has(> em:only-child) em {
   font-style: italic;
 }
 

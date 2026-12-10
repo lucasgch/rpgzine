@@ -42,12 +42,13 @@ jobs:
         id: cache-webp
         uses: actions/cache@v4
         with:
-          path: assets/img-webp
-          key: webp-v3-${{ hashFiles('assets/img/**') }}
+          path: .webp-cache
+          key: webp-v4-${{ hashFiles('assets/img/**', 'content/blog/**/*.jpg', 'content/blog/**/*.jpeg', 'content/blog/**/*.png', 'content/blog/**/*.JPG', 'content/blog/**/*.JPEG', 'content/blog/**/*.PNG') }}
 
       - name: Convert images to WebP
         if: steps.cache-webp.outputs.cache-hit != 'true'
         run: |
+          set -euo pipefail
           sudo apt-get update && sudo apt-get install -y webp imagemagick
 
           # Responsive breakpoints to generate (px widths).
@@ -55,10 +56,14 @@ jobs:
           # Files excluded from conversion (OG image — crawler compatibility).
           EXCLUDE_NAMES="imagem-padrao.png"
 
+          mkdir -p .webp-cache
+
           convert_one() {
-            img="$1"
-            rel="${img#assets/img/}"
-            base="${rel%.*}"
+            local img="$1"
+            local src_root="$2"
+            local out_prefix="$3"
+            local rel="${img#${src_root}/}"
+            local base="${rel%.*}"
 
             for ex in $EXCLUDE_NAMES; do
               if [ "$(basename "$img")" = "$ex" ]; then
@@ -67,49 +72,75 @@ jobs:
               fi
             done
 
-            orig_width=$(identify -format "%w" "$img" 2>/dev/null || echo 0)
-            has_alpha="False"
+            local orig_width
+            orig_width=$(identify -ping -format "%w" "$img")
+            if ! [[ "$orig_width" =~ ^[0-9]+$ ]] || [ "$orig_width" -le 0 ]; then
+              echo "Error: could not read width for $img" >&2
+              return 1
+            fi
+
+            local has_alpha="False"
             case "$img" in
               *.png|*.PNG)
-                has_alpha=$(identify -format "%A" "$img" 2>/dev/null || echo "False")
+                has_alpha=$(identify -ping -format "%A" "$img" 2>/dev/null || echo "False")
                 ;;
             esac
 
+            local generated_widths=""
+            local max_w=0
             for target_w in $WIDTHS; do
-              out="assets/img-webp/${base}-${target_w}w.webp"
+              if [ "$target_w" -gt "$max_w" ]; then
+                max_w="$target_w"
+              fi
+              if [ "$orig_width" -gt "$target_w" ]; then
+                generated_widths="$generated_widths $target_w"
+              fi
+            done
+            # Never upscale: if original is smaller than or equal to the largest
+            # breakpoint, emit an unscaled variant at its actual width.
+            if [ "$orig_width" -le "$max_w" ]; then
+              generated_widths="$generated_widths $orig_width"
+            fi
+
+            local before
+            before=$(stat -c%s "$img")
+
+            for out_w in $generated_widths; do
+              local out=".webp-cache/${out_prefix}/${base}-${out_w}w.webp"
               mkdir -p "$(dirname "$out")"
 
-              # Never upscale: if original is smaller than target, use original width.
-              if [ "$orig_width" -le "$target_w" ]; then
-                resize_args=""
-              else
-                resize_args="-resize $target_w 0"
+              local resize_args=()
+              if [ "$orig_width" -gt "$out_w" ]; then
+                resize_args=(-resize "$out_w" 0)
               fi
 
               if [ "$has_alpha" = "True" ]; then
-                cwebp -lossless $resize_args "$img" -o "$out" >/dev/null 2>&1
+                cwebp -quiet -lossless "${resize_args[@]}" "$img" -o "$out"
               else
-                cwebp -q 82 $resize_args "$img" -o "$out" >/dev/null 2>&1
+                cwebp -quiet -q 82 "${resize_args[@]}" "$img" -o "$out"
               fi
 
-              before=$(stat -c%s "$img")
+              local after
               after=$(stat -c%s "$out")
-              echo "Converted: $img (${before}B) -> $out (${after}B) [${target_w}w]"
+              echo "Converted: $img (${before}B, ${orig_width}px) -> $out (${after}B) [${out_w}w]"
             done
           }
 
-          find assets/img -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) | while read -r img; do
-            convert_one "$img"
-          done
+          if [ -d assets/img ]; then
+            while IFS= read -r -d '' img; do
+              convert_one "$img" "assets/img" "img"
+            done < <(find assets/img -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) -print0)
+          fi
 
-      - name: Copy WebP into assets
-        run: |
-          if [ -d assets/img-webp ]; then
-            cp -rn assets/img-webp/. assets/img/
+          if [ -d content/blog ]; then
+            while IFS= read -r -d '' img; do
+              convert_one "$img" "content/blog" "blog"
+            done < <(find content/blog -type f \( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" \) -print0)
           fi
 
       - name: Minify CSS
         run: |
+          set -euo pipefail
           for f in assets/css/*.css; do
             [[ "$f" == *.min.css ]] && continue
             npx --yes clean-css-cli -o "${f%.css}.min.css" "$f"
@@ -119,56 +150,129 @@ jobs:
       - name: Build site with JBake
         run: jbake -b . output
 
+      - name: Copy WebP into output
+        run: |
+          set -euo pipefail
+          if [ -d .webp-cache ] && [ -n "$(ls -A .webp-cache)" ]; then
+            cp -r .webp-cache/. output/
+          fi
+
       - name: Rewrite img to picture with responsive WebP srcset
         run: |
-          find output -name "*.html" -print0 | xargs -0 -I{} python3 - "{}" <<'PYEOF'
-          import re, sys
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import re
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
 
-          # Responsive breakpoints generated by the Convert step (px values).
-          WIDTHS = [800, 1200]
+          OUTPUT_DIR = Path("output").resolve()
 
           # sizes tells the browser how wide the image will actually render:
           #   - Viewport <= 768px (mobile): full viewport width
           #   - Wider: capped at 860px (post max-width) / ~877px (index col-md-9)
           SIZES = "(max-width: 768px) 100vw, 860px"
 
-          path = sys.argv[1]
-          with open(path, "r", encoding="utf-8") as f:
-              html = f.read()
+          # Read site.host from jbake.properties to map absolute local URLs
+          # produced by JBake (img.path.update=true) back to files in output/.
+          site_host = ""
+          jbake_props = Path("jbake.properties")
+          if jbake_props.exists():
+              for line in jbake_props.read_text(encoding="utf-8").splitlines():
+                  if line.startswith("site.host="):
+                      site_host = line.split("=", 1)[1].strip().rstrip("/")
+                      break
 
-          # Rewrite <img src="*.jpg|*.png"> → <picture><source srcset webp><img></picture>
-          # Runs on final HTML in output/ so the browser never downloads both formats.
-          # Excluded: imagem-padrao.png (OG fallback — keep .png for crawler compat).
-          # Note: regex-based for standard single-line <img> from JBake's MD parser.
-          # Switch to BeautifulSoup if multiline img attributes ever appear.
-          def replace_img(match):
-              full_tag = match.group(0)
-              src = match.group(1)
+          site_base_path = urlparse(site_host).path.rstrip("/") if site_host else ""
 
-              if "imagem-padrao" in src:
-                  return full_tag
+          # Match existing <picture> blocks (skipped) or standalone <img> tags
+          # referencing .jpg/.jpeg/.png files.
+          IMG_PATTERN = re.compile(
+              r"(<picture\b[^>]*>.*?</picture>)"
+              r'|(<img\b[^>]*?\bsrc=(["\'])([^"\']+\.(?:jpe?g|png))\3[^>]*>)',
+              re.IGNORECASE | re.DOTALL,
+          )
 
-              base = re.sub(r"\.(jpe?g|png)$", "", src, flags=re.IGNORECASE)
+          def resolve_local_image(src: str, html_path: Path):
+              """Resolve an <img src> URL to a local path inside OUTPUT_DIR, or None if external."""
+              clean_src = src.split("?", 1)[0].split("#", 1)[0]
 
-              # Build srcset from generated width variants.
-              # If the original was smaller than a breakpoint, the CI script
-              # keeps the original dimensions — both entries are still valid.
-              srcset = ", ".join(f"{base}-{w}w.webp {w}w" for w in WIDTHS)
+              if site_host and clean_src.startswith(site_host + "/"):
+                  rel = unquote(clean_src[len(site_host) + 1 :])
+                  candidate = (OUTPUT_DIR / rel).resolve()
+              elif re.match(r"^(?:https?:|//|data:)", clean_src, re.IGNORECASE):
+                  return None
+              elif clean_src.startswith("/"):
+                  if site_base_path and clean_src.startswith(site_base_path + "/"):
+                      rel = unquote(clean_src[len(site_base_path) + 1 :])
+                  else:
+                      rel = unquote(clean_src.lstrip("/"))
+                  candidate = (OUTPUT_DIR / rel).resolve()
+              else:
+                  candidate = (html_path.parent / unquote(clean_src)).resolve()
 
-              return (
-                  f'<picture>'
-                  f'<source srcset="{srcset}" sizes="{SIZES}" type="image/webp">'
-                  f'{full_tag}'
-                  f'</picture>'
-              )
+              try:
+                  candidate.relative_to(OUTPUT_DIR)
+              except ValueError:
+                  return None
+              return candidate
 
-          pattern = re.compile(r'<img\s+[^>]*src="([^"]+\.(jpe?g|png))"[^>]*>', re.IGNORECASE)
-          new_html = pattern.sub(replace_img, html)
+          def find_webp_widths(img_path: Path):
+              """Return sorted WebP widths that actually exist on disk for img_path."""
+              parent = img_path.parent
+              if not parent.is_dir():
+                  return []
+              stem_re = re.compile(rf"^{re.escape(img_path.stem)}-(\d+)w\.webp$")
+              widths = []
+              for p in parent.iterdir():
+                  m = stem_re.match(p.name)
+                  if m and p.is_file() and p.stat().st_size > 0:
+                      widths.append(int(m.group(1)))
+              return sorted(widths)
 
-          if new_html != html:
-              with open(path, "w", encoding="utf-8") as f:
-                  f.write(new_html)
-              print(f"Rewrote: {path}")
+          rewritten_files = 0
+          rewritten_imgs = 0
+
+          for html_path in sorted(OUTPUT_DIR.rglob("*.html")):
+              html = html_path.read_text(encoding="utf-8")
+
+              def replace_img(match):
+                  global rewritten_imgs
+                  if match.group(1) is not None:
+                      return match.group(1)
+
+                  full_tag = match.group(2)
+                  src = match.group(4)
+
+                  if "imagem-padrao" in src:
+                      return full_tag
+
+                  img_path = resolve_local_image(src, html_path)
+                  if img_path is None:
+                      return full_tag
+
+                  widths = find_webp_widths(img_path)
+                  if not widths:
+                      return full_tag
+
+                  src_clean = src.split("?", 1)[0].split("#", 1)[0]
+                  src_base = re.sub(r"\.(jpe?g|png)$", "", src_clean, flags=re.IGNORECASE)
+                  srcset = ", ".join(f"{src_base}-{w}w.webp {w}w" for w in widths)
+                  rewritten_imgs += 1
+
+                  return (
+                      f"<picture>"
+                      f'<source srcset="{srcset}" sizes="{SIZES}" type="image/webp">'
+                      f"{full_tag}"
+                      f"</picture>"
+                  )
+
+              new_html = IMG_PATTERN.sub(replace_img, html)
+              if new_html != html:
+                  html_path.write_text(new_html, encoding="utf-8")
+                  rewritten_files += 1
+                  print(f"Rewrote: {html_path.relative_to(OUTPUT_DIR)}")
+
+          print(f"Done: rewrote {rewritten_imgs} <img> tag(s) across {rewritten_files} HTML file(s).")
           PYEOF
 
       - name: Setup Pages
