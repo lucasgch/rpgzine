@@ -5,7 +5,7 @@
 		<div th:fragment="footer">
 			<div id="push"></div>
     
-		    <div id="footer">
+		    <footer id="footer">
 		      <div class="container">
 		        <p class="muted credit">
 		          &copy; 2026 <strong>RPGZine</strong> | Focado em RPG de Mesa | Inspirado na Filosofia Old School | 
@@ -15,7 +15,7 @@
 		          <a href="https://www.flaticon.com/br/icones-gratis/rpg" title="rpg ícones" target="_blank" rel="noopener">Rpg ícones criados por David Carapinha - Flaticon</a>.
 		        </p>
 		      </div>
-		    </div>
+		    </footer>
 	    
 		    <!-- Scripts Otimizados com defer -->
 		    <script th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" th:src="${rootpath} + 'js/dice-roller.js'" defer="defer"></script>
