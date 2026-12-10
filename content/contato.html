@@ -61,7 +61,7 @@ status=published
         <input type="number" id="contact-captcha" placeholder="Resposta" class="rpg-input rpg-captcha-input" autocomplete="off" inputmode="numeric" min="0" max="18" step="1" required />
         <button type="button" id="captcha-refresh" class="rpg-captcha-refresh" title="Nova pergunta" aria-label="Gerar nova pergunta">↺</button>
       </div>
-      <span id="captcha-error" class="rpg-captcha-error" style="display:none;"></span>
+      <span id="captcha-error" class="rpg-captcha-error" role="alert" aria-live="polite" style="display:none;"></span>
     </div>
 
     <div class="rpg-form-actions">
@@ -113,6 +113,12 @@ status=published
   generateCaptcha();
   document.getElementById('captcha-refresh').addEventListener('click', generateCaptcha);
 
+  function hideError() {
+    var el = document.getElementById('captcha-error');
+    el.textContent = '';
+    el.style.display = 'none';
+  }
+
   function showError(msg) {
     var el = document.getElementById('captcha-error');
     el.textContent = msg;
@@ -121,81 +127,107 @@ status=published
 
   /* ── Validações ── */
   function validate() {
+    hideError();
+
     // Honeypot
     if (document.getElementById('contact-url').value !== '') return false;
 
     // Timing
-    if ((Date.now() - loadTime) / 1000 < 3) return false;
+    if ((Date.now() - loadTime) / 1000 < 3) {
+      showError('Aguarde alguns segundos antes de enviar a mensagem.');
+      return false;
+    }
 
     // Campos obrigatórios
-    var name = (document.getElementById('contact-name').value || '').trim();
-    var email = (document.getElementById('contact-email').value || '').trim();
-    var subject = (document.getElementById('contact-subject').value || '').trim();
-    var message = (document.getElementById('contact-message').value || '').trim();
+    var nameInput = document.getElementById('contact-name');
+    var emailInput = document.getElementById('contact-email');
+    var subjectInput = document.getElementById('contact-subject');
+    var messageInput = document.getElementById('contact-message');
+
+    var name = (nameInput.value || '').trim();
+    var email = (emailInput.value || '').trim();
+    var subject = (subjectInput.value || '').trim();
+    var message = (messageInput.value || '').trim();
+
     if (!name || !email || !subject || !message) {
       showError('Preencha todos os campos obrigatórios (*).');
       return false;
     }
 
+    // Validação de formato de e-mail
+    if (!emailInput.checkValidity() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showError('Informe um endereço de e-mail válido.');
+      emailInput.focus();
+      return false;
+    }
+
     // CAPTCHA
-    var captchaValue = document.getElementById('contact-captcha').value.trim();
+    var captchaInput = document.getElementById('contact-captcha');
+    var captchaValue = captchaInput.value.trim();
     var ans = Number(captchaValue);
     if (!/^\d+$/.test(captchaValue) || ans !== captchaAnswer) {
-      showError('Resposta incorreta. Tente novamente.');
-      document.getElementById('contact-captcha').focus();
       generateCaptcha();
+      showError('Resposta incorreta. Tente novamente.');
+      captchaInput.focus();
       return false;
     }
 
     return true;
   }
 
-  /* ── Click handler no botão type="button": única forma de enviar ── */
-  window.addEventListener('load', function () {
-    var btn = document.getElementById('contact-submit');
-    if (!btn) return;
+  /* ── Envio controlado via XHR (botão type="button" e Enter no formulário) ── */
+  var form = document.getElementById('contact-form');
+  var btn = document.getElementById('contact-submit');
 
-    btn.addEventListener('click', function () {
-      if (!validate()) return;
+  function handleSubmit() {
+    if (!btn || btn.disabled) return;
+    if (!validate()) return;
 
-      btn.disabled = true;
-      btn.querySelector('span').textContent = 'Enviando...';
+    btn.disabled = true;
+    btn.querySelector('span').textContent = 'Enviando...';
 
-      var payload = {
-        name:    document.getElementById('contact-name').value,
-        email:   document.getElementById('contact-email').value,
-        subject: document.getElementById('contact-subject').value,
-        message: document.getElementById('contact-message').value
-      };
+    var payload = {
+      name:    document.getElementById('contact-name').value.trim(),
+      email:   document.getElementById('contact-email').value.trim(),
+      subject: document.getElementById('contact-subject').value.trim(),
+      message: document.getElementById('contact-message').value.trim()
+    };
 
-      var request = new XMLHttpRequest();
-      request.open('POST', 'https://send.pageclip.co/8Uf79FDadK03ApYlYyCXgFmUniuGVMIB/Contato');
-      request.responseType = 'json';
-      request.setRequestHeader('Content-Type', 'application/json');
-      request.setRequestHeader('X-REQMETHOD', 'form-v1');
-      request.setRequestHeader('X-REQTRANSPORT', 'xhr');
-      request.setRequestHeader('X-HASFETCH', 'true');
-      request.onreadystatechange = function () {
-        if (request.readyState !== 4) return;
+    function resetWithError() {
+      btn.disabled = false;
+      btn.querySelector('span').textContent = 'Enviar Mensagem';
+      showError('Erro ao enviar. Verifique sua conexão e tente novamente.');
+    }
 
-        if (request.status === 200) {
-          btn.querySelector('span').textContent = 'Enviado!';
-          setTimeout(function () {
-            window.location.href = window.location.pathname + '?enviado=1';
-          }, 600);
-        } else {
-          btn.disabled = false;
-          btn.querySelector('span').textContent = 'Enviar Mensagem';
-          showError('Erro ao enviar. Verifique sua conexão e tente novamente.');
-        }
-      };
-      request.onerror = function () {
-        btn.disabled = false;
-        btn.querySelector('span').textContent = 'Enviar Mensagem';
-        showError('Erro ao enviar. Verifique sua conexão e tente novamente.');
-      };
-      request.send(JSON.stringify(payload));
+    var request = new XMLHttpRequest();
+    request.open('POST', 'https://send.pageclip.co/8Uf79FDadK03ApYlYyCXgFmUniuGVMIB/Contato');
+    request.responseType = 'json';
+    request.setRequestHeader('Content-Type', 'application/json');
+    request.setRequestHeader('X-REQMETHOD', 'form-v1');
+    request.setRequestHeader('X-REQTRANSPORT', 'xhr');
+    request.setRequestHeader('X-HASFETCH', 'true');
+    request.onload = function () {
+      if (request.status >= 200 && request.status < 300) {
+        btn.querySelector('span').textContent = 'Enviado!';
+        setTimeout(function () {
+          window.location.href = window.location.pathname + '?enviado=1';
+        }, 600);
+      } else {
+        resetWithError();
+      }
+    };
+    request.onerror = resetWithError;
+    request.send(JSON.stringify(payload));
+  }
+
+  if (btn) {
+    btn.addEventListener('click', handleSubmit);
+  }
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      handleSubmit();
     });
-  });
+  }
 })();
 </script>
