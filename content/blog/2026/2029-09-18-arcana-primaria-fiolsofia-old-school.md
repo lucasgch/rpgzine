@@ -1,9 +1,9 @@
 title=Sobreviva, se puder: como o Arcana Primária resume de forma direta a filosofia Old-School
 date=2026-09-18
 type=post
-tags=rpg, arcana primária, old school, adcc, 
+tags=rpg, arcana primária, old school, adcc
 status=published
-description=A Editora Dark Entity lançou um financiamento coletivo para a produção da segunda edição do RPG Stalker em Português. A nova edição promete seguir fiel ao sistema flow que reduz a necessidade de rolar dados e acrescentar novidades como um cenário ambientado no Brasil.
+description=Conheça como o RPG nacional Arcana Primária resume de forma direta a filosofia Old-School por meio do Juramento Arcano: simplicidade, criatividade, letalidade e escolhas com consequências reais.
 image=/rpgzine/blog/2026/arcana-primaria-catarse.webp
 ~~~~~~
 
