@@ -971,12 +971,14 @@ code {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
 .dice-modal-overlay.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 
@@ -1007,6 +1009,12 @@ code {
   cursor: pointer;
 }
 
+.dice-modal .close-modal:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .dice-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1033,8 +1041,13 @@ code {
   transform: scale(1.05);
 }
 
-.dice-chip:focus {
+.dice-chip:focus:not(:focus-visible) {
   outline: none;
+}
+
+.dice-chip:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
 }
 
 .dice-chip.active {
@@ -1093,6 +1106,7 @@ code {
   font-size: 1.05rem;
   padding: 8px 18px;
   border-radius: var(--radius-sm);
+  cursor: pointer;
   transition: all 0.2s ease;
 }
 
@@ -1100,6 +1114,11 @@ code {
   background: var(--accent-gold);
   color: var(--bg-dark);
   box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+}
+
+.btn-rpg:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
 }
 
 /* Comments Section & Pageclip Form */
