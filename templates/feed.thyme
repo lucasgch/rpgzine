@@ -3,8 +3,8 @@
   <channel>
     <title th:text="${config.site_title != null ? config.site_title : 'RPGZine'}">Rpgzine</title>
     <link th:text="${config.site_host}"/>
-    <atom:link th:href="${config.site_host + '/rpgzine/feed.xml'}" rel="self" type="application/rss+xml" />
-    <description th:text="${config.site_description != null ? config.site_description : 'RPGZine - JBake Bootstrap Template'}">JBake Bootstrap Template</description>
+    <atom:link th:href="${config.site_host + '/' + config.feed_file}" rel="self" type="application/rss+xml" />
+    <description th:text="${config.site_description != null ? config.site_description : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'}">RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.</description>
     <language>pt-BR</language>
     <pubDate th:if="${published_date != null}" th:text="${#dates.format(published_date, 'EEE, d MMM yyyy HH:mm:ss Z')}">pubdate</pubDate>
     <lastBuildDate th:if="${published_date != null}" th:text="${#dates.format(published_date, 'EEE, d MMM yyyy HH:mm:ss Z')}">lastbuilddate</lastBuildDate>

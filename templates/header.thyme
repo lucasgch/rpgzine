@@ -10,12 +10,12 @@
 	    <meta name="generator" content="JBake"/>
 
 		<!-- Link Canônico -->
-	    <link rel="canonical" th:if="${content != null and content.uri != null}" th:href="${config.site_host} + ${content.uri}" />
+	    <link rel="canonical" th:if="${content != null and content.uri != null}" th:href="${config.site_host + '/' + content.uri}" />
 
 		<!-- Open Graph (Redes Sociais) -->
 		<meta property="og:title" th:content="${content != null and content.title != null ? content.title : 'RPGZine'}" />
 		<meta property="og:type" content="article" />
-		<meta property="og:url" th:if="${content != null and content.uri != null}" th:href="${config.site_host} + ${content.uri}" />
+		<meta property="og:url" th:if="${content != null and content.uri != null}" th:content="${config.site_host + '/' + content.uri}" />
 		<meta property="og:description" th:content="${content != null and content.get('description') != null ? content.get('description') : 'RPGZine - Um zine sobre RPG de mesa, filosofia OSR (Old School Renaissance), sistemas e assuntos relacionados.'}" />
 		<meta property="og:image" th:content="${content != null and content.get('image') != null ? 'https://www.lucasgodoy.dev' + content.get('image') : 'https://www.lucasgodoy.dev/rpgzine/img/imagem-padrao.png'}" />
 
