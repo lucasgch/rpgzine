@@ -1,4 +1,4 @@
-<!DOCTYPE html SYSTEM "http://www.thymeleaf.org/dtd/xhtml1-strict-thymeleaf-4.dtd">
+<!DOCTYPE html>
 
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
 	<body>
@@ -18,9 +18,7 @@
 		    </div>
 	    
 		    <!-- Scripts Otimizados com defer -->
-		    <script th:with="rootpath=(${content.rootpath != null} ? ${content.rootpath} : '')" th:src="${rootpath} + 'js/prettify.js'" defer="defer"></script>
-		    <script th:with="rootpath=(${content.rootpath != null} ? ${content.rootpath} : '')" th:src="${rootpath} + 'js/dice-roller.js'" defer="defer"></script>
-		    <script src="https://s.pageclip.co/v1/pageclip.js" charset="utf-8" defer="defer"></script>
+		    <script th:with="rootpath=(${content != null and content.rootpath != null} ? ${content.rootpath} : '')" th:src="${rootpath} + 'js/dice-roller.js'" defer="defer"></script>
 
 		    <!-- Menu Mobile Toggle (Vanilla JS - Zero Dependências) -->
 		    <script>

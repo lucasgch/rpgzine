@@ -391,7 +391,6 @@ a:focus-visible {
 .navbar-rpg .nav>li>a,
 .btn-rpg,
 .btn-rpg-submit,
-.dice-roller-btn,
 .tag-badge,
 .post-card h2.post-title a,
 .navbar-rpg .navbar-brand,
@@ -606,10 +605,6 @@ a:focus-visible {
 
   .navbar-rpg .nav>li:last-child {
     border-bottom: none;
-  }
-
-  .navbar-rpg .dice-roller-btn {
-    margin: 10px 16px 4px;
   }
 }
 
@@ -937,27 +932,6 @@ code {
 }
 
 /* Dice Roller Widget Component */
-.dice-roller-btn {
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(201, 59, 71, 0.2));
-  border: 1px solid var(--accent-gold);
-  color: var(--accent-gold) !important;
-  border-radius: 20px;
-  padding: 6px 16px !important;
-  margin-left: 10px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.9rem;
-  font-weight: 700 !important;
-}
-
-.dice-roller-btn:hover {
-  background: linear-gradient(135deg, var(--accent-amber), var(--accent-ruby)) !important;
-  color: #fff !important;
-  box-shadow: 0 0 12px rgba(229, 169, 60, 0.5);
-}
-
 .dice-modal-overlay {
   position: fixed;
   top: 0;
@@ -1119,45 +1093,6 @@ code {
 .btn-rpg:focus-visible {
   outline: 2px solid var(--accent-gold);
   outline-offset: 3px;
-}
-
-/* Comments Section & Pageclip Form */
-.rpg-comments-container {
-  background: var(--bg-card);
-  border: 1px solid var(--border-gold);
-  border-radius: var(--radius-md);
-  padding: 32px;
-  margin-top: 45px;
-  box-shadow: var(--shadow-card);
-  position: relative;
-  overflow: hidden;
-}
-
-.rpg-comments-container::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent-gold), transparent);
-}
-
-.rpg-comments-header {
-  margin-bottom: 24px;
-}
-
-.rpg-comments-header h3 {
-  margin-top: 0;
-  margin-bottom: 6px;
-  font-size: var(--fs-h3);
-  color: var(--text-heading);
-}
-
-.comments-subtitle {
-  color: var(--text-muted);
-  font-size: 1.05rem;
-  margin: 0;
 }
 
 /* Contact page intro text */
@@ -1347,7 +1282,7 @@ textarea.rpg-input {
   margin-top: 5px;
 }
 
-/* Pageclip Submit Button Integration & Styling */
+/* Contact Submit Button Styling */
 .btn-rpg-submit {
   display: inline-flex;
   align-items: center;
@@ -1368,18 +1303,6 @@ textarea.rpg-input {
   background: var(--accent-gold);
   color: var(--bg-dark);
   box-shadow: 0 0 14px rgba(212, 175, 55, 0.4);
-}
-
-.pageclip-form__submit--loading {
-  background: rgba(212, 175, 55, 0.2) !important;
-  color: var(--accent-gold) !important;
-  border-color: var(--accent-gold) !important;
-}
-
-.pageclip-form__submit--success {
-  background: rgba(63, 163, 115, 0.2) !important;
-  color: var(--accent-emerald) !important;
-  border-color: var(--accent-emerald) !important;
 }
 
 /* Responsive adjustments */
@@ -1415,10 +1338,6 @@ textarea.rpg-input {
     gap: 16px;
   }
 
-  .rpg-comments-container {
-    padding: 20px;
-  }
-
   .dice-grid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -1443,250 +1362,6 @@ textarea.rpg-input {
     align-items: flex-start;
     gap: 4px;
   }
-}
-
-/* ==========================================================================
-   Pageclip Form Styles (Embedded to eliminate external blocking request)
-   ========================================================================== */
-.pageclip-form {
-  position: relative;
-}
-
-.pageclip-form__success {
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  right: -1px;
-  bottom: -1px;
-  text-align: center;
-  background: hsla(0, 0%, 100%, 0.8);
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.pageclip-form__success__message {
-  font-size: 2rem;
-  text-align: center;
-  transform-origin: center;
-  animation: 0.3s linear none a;
-}
-
-.pageclip-form__submit {
-  position: relative;
-}
-
-.pageclip-form__submit:after {
-  display: inline-block;
-  position: relative;
-  text-indent: -9999em;
-  border: 3px solid hsla(0, 0%, 100%, 0.3);
-  border-left: 3px solid #fff;
-  transform: scale(0.01) translateZ(0);
-  border-radius: 50%;
-  width: 20px;
-  height: 20px;
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  margin-left: -10px;
-  margin-top: -10px;
-  z-index: 2;
-}
-
-.pageclip-form__submit.pageclip-form__submit--dark-loader:after {
-  border-color: rgba(0, 0, 0, 0.3);
-  border-left-color: #000;
-}
-
-.pageclip-form__submit.pageclip-form__submit--start-loading:after {
-  animation: 0.1s linear none a;
-}
-
-.pageclip-form__submit.pageclip-form__submit--start-loading>span {
-  animation: 0.1s linear none c;
-}
-
-.pageclip-form__submit.pageclip-form__submit--loading:after {
-  transform: translateZ(0);
-  animation: 1.2s linear infinite d;
-}
-
-.pageclip-form__submit.pageclip-form__submit--loading>span {
-  opacity: 0;
-}
-
-.pageclip-form__submit.pageclip-form__submit--end-loading:after {
-  animation: 0.1s linear none b;
-}
-
-.pageclip-form__submit.pageclip-form__submit--end-loading>span {
-  animation: 0.1s linear reverse c;
-}
-
-@keyframes a {
-  0% {
-    transform: scale(0.01) translateZ(0);
-  }
-
-  50% {
-    transform: scale(1.2) translateZ(0);
-  }
-
-  to {
-    transform: scale(1) translateZ(0);
-  }
-}
-
-@keyframes b {
-  0% {
-    transform: scale(1) translateZ(0);
-  }
-
-  to {
-    transform: scale(0.01) translateZ(0);
-  }
-}
-
-@keyframes c {
-  0% {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes d {
-  0% {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-/* ==========================================================================
-   Google Code Prettify (Embedded from prettify.css)
-   ========================================================================== */
-.pln {
-  color: #000;
-}
-
-@media screen {
-  .str {
-    color: #080;
-  }
-
-  .kwd {
-    color: #008;
-  }
-
-  .com {
-    color: #800;
-  }
-
-  .typ {
-    color: #606;
-  }
-
-  .lit {
-    color: #066;
-  }
-
-  .pun,
-  .opn,
-  .clo {
-    color: #660;
-  }
-
-  .tag {
-    color: #008;
-  }
-
-  .atn {
-    color: #606;
-  }
-
-  .atv {
-    color: #080;
-  }
-
-  .dec,
-  .var {
-    color: #606;
-  }
-
-  .fun {
-    color: red;
-  }
-}
-
-@media print,
-projection {
-  .str {
-    color: #060;
-  }
-
-  .kwd {
-    color: #006;
-    font-weight: bold;
-  }
-
-  .com {
-    color: #600;
-    font-style: italic;
-  }
-
-  .typ {
-    color: #404;
-    font-weight: bold;
-  }
-
-  .lit {
-    color: #044;
-  }
-
-  .pun,
-  .opn,
-  .clo {
-    color: #440;
-  }
-
-  .tag {
-    color: #006;
-    font-weight: bold;
-  }
-
-  .atn {
-    color: #404;
-  }
-
-  .atv {
-    color: #060;
-  }
-}
-
-pre.prettyprint {
-  padding: 18px;
-  border: 1px solid var(--border-gold) !important;
-}
-
-ol.linenums {
-  margin-top: 0;
-  margin-bottom: 0;
-}
-
-li.L1,
-li.L3,
-li.L5,
-li.L7,
-li.L9 {
-  background: #eee;
 }
 
 /* ==========================================================================
